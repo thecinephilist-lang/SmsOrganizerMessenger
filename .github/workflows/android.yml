@@ -1,0 +1,65 @@
+name: Android CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # No Gradle wrapper is checked in yet, so provision Gradle here (AGP 8.13 needs Gradle 8.13+).
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+
+      - name: Unit tests
+        run: |
+          set -o pipefail
+          gradle :app:testPlayDebugUnitTest --stacktrace 2>&1 | tee build.log
+
+      - name: Build debug APKs (play = no internet permission, full = sideload)
+        run: |
+          set -o pipefail
+          gradle :app:assemblePlayDebug :app:assembleFullDebug 2>&1 | tee -a build.log
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: apks
+          path: app/build/outputs/apk/**/*.apk
+
+      # On failure, publish the real error text as a GitHub annotation (readable without downloading logs).
+      - name: Summarize failure
+        if: failure()
+        run: |
+          P='file:///home/runner/work/SmsOrganizer/SmsOrganizer/'
+          {
+            grep -E '^e: ' build.log | sed "s#$P##" | head -150
+            sed -n '/What went wrong/,/^\* Try/p' build.log | head -60
+          } > errors.txt || true
+          gradle -q :app:dependencyInsight --configuration playDebugRuntimeClasspath --dependency androidx.compose.ui:ui 2>&1 | head -50 > insight.txt || true
+          enc() { sed 's/%/%25/g' "$1" | head -c 58000 | sed ':a;N;$!ba;s/\n/%0A/g'; }
+          echo "::error title=Build errors::$(enc errors.txt)"
+          echo "::error title=Who requests compose-ui::$(enc insight.txt)"
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: |
+            build.log
+            app/build/reports/**
+            app/build/test-results/**
+          if-no-files-found: ignore
