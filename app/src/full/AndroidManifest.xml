@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the sideload/F-Droid "full" flavor can reach the network, and only for AI providers you configure and enable.
+     The Play flavor has no INTERNET permission at all. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Cleartext is needed for http://127.0.0.1 / LAN model servers. AiEndpoints.validate() rejects http:// for any non-private host. -->
+    <application android:usesCleartextTraffic="true" />
+</manifest>

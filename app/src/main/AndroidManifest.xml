@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- SMS permission group: granted through the default-SMS role. Declared in Play Console (see docs). -->
+    <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
+    <!-- Required for the default-SMS role even though MMS content is not handled yet. -->
+    <uses-permission android:name="android.permission.RECEIVE_MMS" />
+    <uses-permission android:name="android.permission.RECEIVE_WAP_PUSH" />
+    <!-- Optional, runtime: saved contacts count as approved senders. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Runtime on Android 13+. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- NOTE: no INTERNET permission, on purpose. No READ_PHONE_STATE / call-log permissions either. -->
+
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+
+    <application
+        android:name=".App"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.SmsOrganizer">
+
+        <activity android:name=".ui.MainActivity" android:exported="true" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Default-SMS-role component 1/4: compose/send UI for sms:, smsto:, mms:, mmsto: -->
+        <activity android:name=".sms.ComposeSmsActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SENDTO" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="sms" /><data android:scheme="smsto" />
+                <data android:scheme="mms" /><data android:scheme="mmsto" />
+            </intent-filter>
+        </activity>
+
+        <!-- 2/4: incoming SMS when we are the default app (we must persist it ourselves) -->
+        <receiver android:name=".sms.SmsDeliverReceiver" android:exported="true" android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter><action android:name="android.provider.Telephony.SMS_DELIVER" /></intent-filter>
+        </receiver>
+
+        <!-- 3/4: incoming MMS (stub; MMS unsupported for now) -->
+        <receiver android:name=".sms.MmsReceiver" android:exported="true" android:permission="android.permission.BROADCAST_WAP_PUSH">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.WAP_PUSH_DELIVER" />
+                <data android:mimeType="application/vnd.wap.mms-message" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 4/4: "respond via message" quick replies -->
+        <service android:name=".sms.RespondViaMessageService" android:exported="true" android:permission="android.permission.SEND_RESPOND_VIA_MESSAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.RESPOND_VIA_MESSAGE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="sms" /><data android:scheme="smsto" />
+                <data android:scheme="mms" /><data android:scheme="mmsto" />
+            </intent-filter>
+        </service>
+
+        <!-- "Copy code" button on code notifications; only our own PendingIntent can reach it. -->
+        <receiver android:name=".notify.CopyCodeReceiver" android:exported="false" />
+
+        <!-- Read-only mode only (full flavor, not default app): system-stored SMS is indexed, never rewritten. -->
+        <receiver android:name=".sms.SmsReceivedReceiver" android:exported="true">
+            <intent-filter><action android:name="android.provider.Telephony.SMS_RECEIVED" /></intent-filter>
+        </receiver>
+    </application>
+</manifest>
